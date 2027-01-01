@@ -1,3 +1,4 @@
+import './suite-keyboard-focus.css';
 import './style.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import { createState, DEFAULTS } from './components/state.js';
@@ -8,10 +9,30 @@ import { renderApp } from './components/ui.js';
 
 const state = createState();
 const HEX_COLOR_PATTERN = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i;
+/* suite-keyboard-navigation:start */
+function suiteKeyboardFocusable(element) {
+  if (!(element instanceof HTMLElement) || element.tabIndex < 0 || element.matches(':disabled') || element.getAttribute('aria-disabled') === 'true') return false;
+  if (element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  const style = window.getComputedStyle(element);
+  return style.display !== 'none' && style.visibility !== 'hidden' && element.getClientRects().length > 0;
+}
+
+function suiteKeyboardFocusScope() {
+  const dialogs = Array.from(document.querySelectorAll('dialog:modal, [role="dialog"][aria-modal="true"]'));
+  return dialogs.reverse().find(dialog => {
+    if (dialog.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+    const style = window.getComputedStyle(dialog);
+    return style.display !== 'none' && style.visibility !== 'hidden' && dialog.getClientRects().length > 0;
+  }) || document;
+}
+function suiteKeyboardCanRestore(element) {
+  return Boolean(element?.isConnected && suiteKeyboardFocusable(element) && suiteKeyboardFocusScope().contains(element));
+}
+/* suite-keyboard-navigation:end */
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 function getFocusableElements() {
-  return Array.from(document.querySelectorAll(FOCUSABLE_SELECTOR)).filter((element) => {
+  return Array.from(suiteKeyboardFocusScope().querySelectorAll(FOCUSABLE_SELECTOR)).filter(suiteKeyboardFocusable).filter((element) => {
     if (!(element instanceof HTMLElement)) return false;
     if (element.hidden || element.getAttribute('aria-hidden') === 'true') return false;
     const style = window.getComputedStyle(element);
@@ -44,7 +65,7 @@ function handleTabAndEscapeFocus(event) {
 
   if (!target) return;
   event.preventDefault();
-  target.focus({ preventScroll: true });
+  target.focus();
 }
 
 async function init() {
